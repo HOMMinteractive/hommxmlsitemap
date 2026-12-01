@@ -16,7 +16,9 @@ use craft\db\Table;
 use craft\events\ConfigEvent;
 use craft\events\RebuildConfigEvent;
 use craft\helpers\Db;
+use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use craft\helpers\StringHelper;
+use craft\services\ProjectConfig;
 use homm\hommxmlsitemap\records\SitemapEntry;
 use craft\commerce\db\Table as CommerceTable;
 
@@ -119,12 +121,49 @@ class SitemapService extends Component
         }
 
         if (!empty($event->newValue['linkId'])) {
+            $this->ensureLinkedConfigProcessed($event->newValue['type'], $event->newValue['linkId']);
+
+            $linkId = $this->getIdByUid($event->newValue['type'], $event->newValue['linkId']);
+            if ($linkId === null) {
+                Craft::warning(
+                    "Skipping sitemap entry {$uid}: the linked {$event->newValue['type']} {$event->newValue['linkId']} does not exist.",
+                    __METHOD__
+                );
+                return;
+            }
+
             $record->uid = $uid;
-            $record->linkId = $this->getIdByUid($event->newValue['type'], $event->newValue['linkId']);
+            $record->linkId = $linkId;
             $record->type = $event->newValue['type'];
             $record->priority = $event->newValue['priority'];
             $record->changefreq = $event->newValue['changefreq'];
             $record->save();
+        }
+    }
+
+    /**
+     * Make sure the section, category group or product type an entry links to
+     * has been applied from the project config before its ID is looked up.
+     * Otherwise a fresh install from the project config fails because the
+     * sitemap entries can be applied before the sections exist.
+     *
+     * @param string $type
+     * @param string $uid
+     */
+    private function ensureLinkedConfigProcessed(string $type, string $uid): void
+    {
+        $projectConfig = Craft::$app->getProjectConfig();
+
+        switch ($type) {
+            case 'section':
+                ProjectConfigHelper::ensureAllSectionsProcessed();
+                break;
+            case 'category':
+                $projectConfig->processConfigChanges(ProjectConfig::PATH_CATEGORY_GROUPS . '.' . $uid);
+                break;
+            case 'productType':
+                $projectConfig->processConfigChanges('commerce.productTypes.' . $uid);
+                break;
         }
     }
 

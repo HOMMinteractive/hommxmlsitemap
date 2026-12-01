@@ -1,5 +1,10 @@
 # HOMM XML Sitemap Changelog
 
+## 2.1.1 - 2026-12-01
+
+- Fix `craft install` and `project-config/apply` on an empty database: apply the linked section, category group or product type from the project config before looking up its ID (`linkId cannot be null`)
+- Skip a sitemap entry with a warning if its linked element does not exist instead of failing the whole apply
+
 ## 2.1.0 - 2026-10-14
 
 - Add `x-default` alternate link pointing to the primary site
